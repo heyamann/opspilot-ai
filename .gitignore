@@ -1,0 +1,46 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+
+# Java / Maven
+backend/target/
+*.class
+*.log
+hs_err_pid*
+.mvn/timing.properties
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/blob-report/
+frontend/.env.local
+frontend/.env.*.local
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Archives produced locally
+OpsPilot-AI.zip
+*.zip
+
+node_modules/
+dist/
+target/
+test-results/
+.env
+.env.*
+!.env.example
+.DS_Store

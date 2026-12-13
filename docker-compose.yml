@@ -1,0 +1,129 @@
+name: opspilot-ai
+
+# Full local demo:
+#   docker compose up --build -d
+# Frontend  http://localhost:3000  (nginx proxies /api to the backend service)
+# API       http://localhost:8080/api/v1/health
+# Sample    http://localhost:8090/health
+#
+# Telemetry from the sample service requires an ingestion credential created for
+# its service in the UI (Services -> Integration -> Create credential). Put it in
+# .env as OPSPILOT_INGESTION_KEY, then `docker compose up -d sample-service`.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: opspilot-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-opspilot}
+      POSTGRES_USER: ${POSTGRES_USER:-opspilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opspilot-local-only}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - opspilot-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-opspilot} -d ${POSTGRES_DB:-opspilot}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - opspilot
+
+  backend:
+    build:
+      context: ./backend
+    container_name: opspilot-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-opspilot}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-opspilot}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-opspilot-local-only}
+      OPSPILOT_JWT_SECRET: ${OPSPILOT_JWT_SECRET:-local-docker-opspilot-jwt-secret-change-me-32bytes}
+      # The browser talks to the frontend on :3000 and nginx proxies /api, so CORS
+      # only has to allow the Vite dev server for manual development.
+      OPSPILOT_CORS_ALLOWED_ORIGINS: ${OPSPILOT_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
+      OPSPILOT_SEED_DEMO_DATA: "${OPSPILOT_SEED_DEMO_DATA:-true}"
+      # One-time first-run administrator setup. Empty disables bootstrap; a value
+      # must be at least 32 characters. Remove it after the first administrator.
+      OPSPILOT_BOOTSTRAP_TOKEN: "${OPSPILOT_BOOTSTRAP_TOKEN:-}"
+      # API documentation is ADMIN-only and disabled unless explicitly enabled.
+      OPSPILOT_API_DOCS_ENABLED: "${OPSPILOT_API_DOCS_ENABLED:-false}"
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    networks:
+      - opspilot
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Same-origin requests; nginx proxies /api to the backend container.
+        VITE_API_BASE_URL: /api/v1
+    container_name: opspilot-web
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - opspilot
+
+  sample-service:
+    build:
+      context: ./sample-service
+    container_name: opspilot-sample
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SAMPLE_SERVICE_PORT: "8090"
+      SAMPLE_ENVIRONMENT: ${SAMPLE_ENVIRONMENT:-STAGING}
+      OPSPILOT_TELEMETRY_ENABLED: "${OPSPILOT_TELEMETRY_ENABLED:-true}"
+      OPSPILOT_TELEMETRY_INTERVAL_MS: "${OPSPILOT_TELEMETRY_INTERVAL_MS:-2000}"
+      # Service-to-service address on the Compose network, never localhost.
+      OPSPILOT_INGESTION_ENDPOINT: http://backend:8080/api/ingestion/v1
+      # Created in the UI for the sample service; empty disables delivery.
+      OPSPILOT_INGESTION_KEY: ${OPSPILOT_INGESTION_KEY:-}
+    ports:
+      - "${SAMPLE_SERVICE_PORT:-8090}:8090"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1:8090/health || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - opspilot
+
+volumes:
+  opspilot-pgdata:
+
+networks:
+  opspilot:
+    driver: bridge

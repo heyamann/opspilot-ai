@@ -1,0 +1,42 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:opspilot;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: false
+
+opspilot:
+  security:
+    jwt:
+      secret: test-only-opspilot-jwt-secret-at-least-32-bytes-long
+      expiration-minutes: 30
+    cors:
+      allowed-origins: http://localhost:5173
+    login:
+      max-attempts: 5
+      lock-minutes: 15
+  seed:
+    demo-data: false
+  # Test-only first-run token. Not a product credential; production must set its own.
+  bootstrap:
+    token: test-only-bootstrap-token-0123456789abcdef
+  api-docs:
+    enabled: false
+  investigations:
+    log-window-hours: 72
+    max-logs: 400
+
+logging:
+  level:
+    root: WARN
+    com.opspilot: WARN

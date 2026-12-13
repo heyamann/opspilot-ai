@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · JUnit + Flyway on PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      # Enables PostgresMigrationTest, which runs the real Flyway chain against the
+      # PostgreSQL service below (never H2). It is skipped when this is unset.
+      OPSPILOT_POSTGRES_IT: "true"
+      OPSPILOT_POSTGRES_IT_URL: jdbc:postgresql://localhost:5432/opspilot
+      OPSPILOT_POSTGRES_IT_USER: opspilot
+      OPSPILOT_POSTGRES_IT_PASSWORD: opspilot
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: opspilot
+          POSTGRES_USER: opspilot
+          POSTGRES_PASSWORD: opspilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U opspilot -d opspilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Make Maven wrapper executable
+        run: chmod +x backend/mvnw
+      - name: Run backend tests (includes the Flyway PostgreSQL chain)
+        working-directory: backend
+        run: ./mvnw -B clean verify
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Show applied migrations and verify seeded and empty schemas
+        env:
+          PGPASSWORD: opspilot
+        run: |
+          echo "— seeded chain (V1,V2,V3,V4) —"
+          psql -h localhost -U opspilot -d opspilot -v ON_ERROR_STOP=1 -Atc \
+            "select version || ' ' || description || ' success=' || success from it_seed.flyway_schema_history order by installed_rank;"
+          echo "— production chain (V1,V3,V4, no demo seed) —"
+          psql -h localhost -U opspilot -d opspilot -v ON_ERROR_STOP=1 -Atc \
+            "select version || ' ' || description || ' success=' || success from it_migration.flyway_schema_history order by installed_rank;"
+          psql -h localhost -U opspilot -d opspilot -v ON_ERROR_STOP=1 -Atc \
+            "select 'it_seed users=' || count(*) from it_seed.users;
+             select 'it_migration users=' || count(*) from it_migration.users;
+             select 'it_migration organizations=' || count(*) from it_migration.organizations;
+             select 'it_seed tables=' || count(*) from information_schema.tables where table_schema = 'it_seed';"
+
+  frontend:
+    name: Frontend · build, lint, Vitest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Type check and build
+        working-directory: frontend
+        run: npm run build
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Unit and component tests
+        working-directory: frontend
+        run: npm run test
+
+  sample-service:
+    name: Sample service · tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run sample service tests
+        working-directory: sample-service
+        run: mvn -B clean verify
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t opspilot-api:ci ./backend
+      - name: Build frontend image
+        run: docker build -t opspilot-web:ci ./frontend
+      - name: Build sample service image
+        run: docker build -t opspilot-sample:ci ./sample-service

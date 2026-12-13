@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-ink-950 font-sans text-paper antialiased;
+  background-image:
+    radial-gradient(900px 420px at 82% -140px, rgba(255, 92, 26, 0.08), transparent 70%),
+    radial-gradient(700px 380px at 0% -180px, rgba(255, 255, 255, 0.03), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(255, 92, 26, 0.3);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0b0e;
+}
+::-webkit-scrollbar-thumb {
+  background: #26262e;
+  border-radius: 999px;
+  border: 2px solid #0b0b0e;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #35353f;
+}
+
+@layer components {
+  .surface {
+    @apply rounded-2xl border border-line bg-ink-900/70 shadow-panel;
+  }
+
+  .overline {
+    @apply text-[11px] font-medium uppercase tracking-[0.2em] text-mist;
+  }
+
+  .input-base {
+    @apply w-full rounded-xl border border-line bg-ink-950/70 px-3.5 py-2.5 text-sm text-paper placeholder:text-mist/60 transition
+      focus:border-ember/70 focus:outline-none focus:ring-2 focus:ring-ember/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .select-base {
+    @apply input-base appearance-none pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239A9AA3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table thead th {
+    @apply border-b border-line px-4 py-3 text-left text-[11px] font-medium uppercase tracking-[0.14em] text-mist;
+  }
+  .data-table tbody td {
+    @apply border-b border-line/70 px-4 py-3.5 align-middle text-sm text-paper/90;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-ink-800/50;
+  }
+
+  .link-quiet {
+    @apply text-mist underline-offset-4 transition-colors hover:text-paper hover:underline;
+  }
+
+  .mono-cell {
+    @apply font-mono text-[12px] leading-relaxed text-paper/80;
+  }
+}

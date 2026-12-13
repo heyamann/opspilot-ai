@@ -1,0 +1,41 @@
+server:
+  port: ${SAMPLE_SERVICE_PORT:8090}
+
+spring:
+  application:
+    name: sample-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: OpsPilot sample service
+    version: 1.0.0
+
+opspilot:
+  telemetry:
+    enabled: ${OPSPILOT_TELEMETRY_ENABLED:true}
+    endpoint: ${OPSPILOT_INGESTION_ENDPOINT:http://localhost:8080/api/ingestion/v1}
+    # Created in OpsPilot: Services -> Integration -> Create credential.
+    ingestion-key: ${OPSPILOT_INGESTION_KEY:}
+    service-name: ${SAMPLE_SERVICE_NAME:sample-service}
+    environment: ${SAMPLE_ENVIRONMENT:STAGING}
+    export-interval-ms: ${OPSPILOT_TELEMETRY_INTERVAL_MS:2000}
+    max-batch-size: 100
+    forward-info-logs: true
+    # Optional standard OpenTelemetry Collector endpoint, e.g. http://localhost:4318/v1/traces
+    otlp-traces-endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:}
+
+logging:
+  level:
+    root: INFO
+    com.opspilot.sample: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [traceId=%X{traceId:-none} spanId=%X{spanId:-none}] %logger{36} - %msg%n"
